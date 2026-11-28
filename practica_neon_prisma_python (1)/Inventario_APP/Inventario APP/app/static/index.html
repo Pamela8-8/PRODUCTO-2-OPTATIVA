@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Inventario</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .inp { width:100%; padding:.6rem .85rem; border-radius:.75rem; border:1px solid #e2e8f0; font-size:.875rem; background:#fff; outline:none; transition:.15s; }
+    .inp:focus { border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.18); }
+    .inp:disabled { background:#f1f5f9; color:#94a3b8; }
+    .lbl { display:block; font-size:11px; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.04em; margin-bottom:.3rem; }
+    .tab-btn { padding:.5rem 1rem; border-radius:.75rem; font-size:.875rem; font-weight:500; color:#475569; transition:.15s; }
+    .tab-btn:hover { background:#f1f5f9; }
+    .tab-btn.active { background:#4f46e5; color:#fff; }
+    .btn-ico { font-size:.75rem; padding:.3rem .7rem; border-radius:.5rem; font-weight:500; transition:.15s; }
+    .card { background:#fff; border:1px solid #f1f5f9; border-radius:1rem; box-shadow:0 1px 3px rgba(15,23,42,.06); }
+    .rol-btn { padding:.65rem .5rem; border-radius:.75rem; border:2px solid #e2e8f0; font-size:.85rem; font-weight:600; color:#475569; background:#fff; transition:.15s; }
+    .rol-btn:hover { border-color:#a5b4fc; }
+    .rol-btn.active { border-color:#4f46e5; background:#eef2ff; color:#3730a3; }
+    .fade { animation: fade .25s ease; }
+    @keyframes fade { from { opacity:0; transform: translateY(6px);} to { opacity:1; transform:none; } }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+<!-- ===================== LOGIN ===================== -->
+<div id="auth" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-800 to-sky-600">
+    <div class="w-full max-w-md fade">
+        <div class="text-center text-white mb-6">
+            <div class="text-5xl mb-2">📦</div>
+            <h1 class="text-3xl font-bold">Control de Inventario</h1>
+            <p class="text-indigo-100 text-sm mt-1">Acceso para personal autorizado</p>
+        </div>
+        <div class="bg-white rounded-3xl shadow-2xl p-7">
+            <form id="form-login" class="space-y-4">
+                <div>
+                    <label class="lbl">Quiero ingresar como</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="rol-administrador" class="rol-btn active">🛡️ Administrador</button>
+                        <button type="button" id="rol-almacenista" class="rol-btn">📦 Almacenista</button>
+                    </div>
+                </div>
+                <div><label class="lbl">Correo</label><input id="l_email" type="email" required autocomplete="username" class="inp" placeholder="usuario@empresa.com"></div>
+                <div><label class="lbl">Contraseña</label><input id="l_pass" type="password" required autocomplete="current-password" class="inp" placeholder="••••••••"></div>
+                <button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">Entrar</button>
+            </form>
+            <p id="auth-error" class="hidden mt-4 text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2"></p>
+            <p class="mt-4 text-xs text-slate-400 text-center">¿No tienes cuenta? Solicítala a un administrador.</p>
+        </div>
+    </div>
+</div>
+
+<!-- ===================== APLICACIÓN ===================== -->
+<div id="app" class="hidden max-w-7xl mx-auto p-4 md:p-6">
+
+    <header class="card p-5 mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">📦 Control de Inventario</h1>
+            <p class="text-sm text-slate-500">Base de datos en la nube (Neon PostgreSQL)</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+            <div id="badge-alerta" class="hidden bg-red-100 text-red-700 px-4 py-2 rounded-xl text-sm font-semibold items-center gap-2"></div>
+            <div class="text-right">
+                <p id="u-nombre" class="text-sm font-semibold text-slate-800"></p>
+                <span id="u-rol" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <button id="btn-salir" class="text-sm px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-medium">Salir</button>
+        </div>
+    </header>
+
+    <nav class="flex flex-wrap gap-2 mb-6 card p-2">
+        <button class="tab-btn active" data-tab="inventario">📋 Inventario</button>
+        <button class="tab-btn" data-tab="categorias">🏷️ Categorías</button>
+        <button class="tab-btn" data-tab="proveedores">🚚 Proveedores</button>
+        <button class="tab-btn" data-tab="historial">🕘 Historial</button>
+        <button class="tab-btn hidden" id="tab-btn-usuarios" data-tab="usuarios">👥 Usuarios</button>
+    </nav>
+
+    <!-- ===================== INVENTARIO ===================== -->
+    <section id="tab-inventario">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-6">
+            <div class="card p-4"><p class="text-xs text-slate-400 uppercase font-semibold">Productos</p><p id="s-prod" class="text-2xl font-bold text-slate-900">0</p></div>
+            <div class="card p-4"><p class="text-xs text-slate-400 uppercase font-semibold">Unidades en stock</p><p id="s-unid" class="text-2xl font-bold text-indigo-600">0</p></div>
+            <div class="card p-4"><p class="text-xs text-slate-400 uppercase font-semibold">Stock bajo</p><p id="s-bajo" class="text-2xl font-bold text-red-600">0</p></div>
+            <div class="card p-4"><p class="text-xs text-slate-400 uppercase font-semibold">Valor (a costo)</p><p id="s-valor" class="text-2xl font-bold text-emerald-600">$0</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 card p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <h2 class="text-lg font-semibold">Inventario actual</h2>
+                    <div class="flex gap-2">
+                        <input id="buscar" type="search" placeholder="Buscar producto, código, categoría..." class="inp sm:w-64">
+                        <button id="btn-nuevo-prod" class="admin-only hidden bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 rounded-xl whitespace-nowrap">➕ Nuevo</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-100 text-xs text-slate-400 uppercase tracking-wider">
+                                <th class="pb-3">ID / Producto</th><th class="pb-3">Categoría</th><th class="pb-3">Proveedor</th>
+                                <th class="pb-3">Stock</th><th class="pb-3">Precio</th><th class="pb-3 text-right col-acciones">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-productos" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card p-6 h-fit">
+                <h2 class="text-base font-semibold mb-3">🔄 Registrar movimiento</h2>
+                <form id="form-movimiento" class="space-y-3">
+                    <div><label class="lbl">Producto</label><select id="mov_id_producto" required class="inp"></select></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="lbl">Tipo</label>
+                            <select id="tipo_movimiento" class="inp">
+                                <option value="ENTRADA">ENTRADA</option>
+                                <option value="SALIDA">SALIDA</option>
+                                <option value="AJUSTE" class="admin-only">AJUSTE</option>
+                            </select>
+                        </div>
+                        <div><label class="lbl">Cantidad</label><input type="number" id="cantidad" min="1" required class="inp"></div>
+                    </div>
+                    <p id="hint-ajuste" class="text-[11px] text-slate-400 -mt-1">ENTRADA suma al stock y SALIDA resta.</p>
+                    <div><label class="lbl">Motivo</label><input type="text" id="motivo" placeholder="Ej. Venta, compra a proveedor" required class="inp"></div>
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 rounded-xl text-sm">Guardar movimiento</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== CATEGORÍAS ===================== -->
+    <section id="tab-categorias" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="admin-only hidden card p-6 h-fit">
+            <h2 id="cat-titulo" class="text-base font-semibold mb-3">➕ Nueva categoría</h2>
+            <form id="form-categoria" class="space-y-3">
+                <input type="hidden" id="cat_id">
+                <div><label class="lbl">Nombre</label><input type="text" id="cat_nombre" required maxlength="100" class="inp"></div>
+                <div class="flex gap-2">
+                    <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 rounded-xl text-sm">Guardar</button>
+                    <button type="button" id="cat-cancel" class="hidden px-4 bg-slate-100 hover:bg-slate-200 rounded-xl text-sm">Cancelar</button>
+                </div>
+            </form>
+        </div>
+        <div id="wrap-cat" class="lg:col-span-3 card p-6">
+            <h2 class="text-lg font-semibold mb-4">Categorías</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                        <th class="pb-3">ID</th><th class="pb-3">Nombre</th><th class="pb-3 text-right col-acciones">Acciones</th>
+                    </tr></thead>
+                    <tbody id="tabla-categorias" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== PROVEEDORES ===================== -->
+    <section id="tab-proveedores" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="admin-only hidden card p-6 h-fit">
+            <h2 id="prov-titulo" class="text-base font-semibold mb-3">➕ Nuevo proveedor</h2>
+            <form id="form-proveedor" class="space-y-3">
+                <input type="hidden" id="prov_id">
+                <div><label class="lbl">Empresa</label><input type="text" id="prov_empresa" required class="inp"></div>
+                <div><label class="lbl">Contacto</label><input type="text" id="prov_contacto" class="inp"></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="lbl">Teléfono</label><input type="tel" id="prov_tel" class="inp"></div>
+                    <div><label class="lbl">Email</label><input type="email" id="prov_email" class="inp"></div>
+                </div>
+                <div><label class="lbl">Dirección</label><input type="text" id="prov_dir" class="inp"></div>
+                <div class="flex gap-2">
+                    <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 rounded-xl text-sm">Guardar</button>
+                    <button type="button" id="prov-cancel" class="hidden px-4 bg-slate-100 hover:bg-slate-200 rounded-xl text-sm">Cancelar</button>
+                </div>
+            </form>
+        </div>
+        <div id="wrap-prov" class="lg:col-span-3 card p-6">
+            <h2 class="text-lg font-semibold mb-4">Proveedores</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                        <th class="pb-3">ID / Empresa</th><th class="pb-3">Contacto</th><th class="pb-3">Teléfono</th><th class="pb-3">Email</th><th class="pb-3 text-right col-acciones">Acciones</th>
+                    </tr></thead>
+                    <tbody id="tabla-proveedores" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== HISTORIAL ===================== -->
+    <section id="tab-historial" class="hidden">
+        <div class="card p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-semibold">Últimos movimientos</h2>
+                <button id="btn-refrescar-hist" class="text-sm px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200">↻ Actualizar</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                        <th class="pb-3">Fecha</th><th class="pb-3">Producto</th><th class="pb-3">Tipo</th><th class="pb-3">Cantidad</th><th class="pb-3">Motivo</th><th class="pb-3">Usuario</th>
+                    </tr></thead>
+                    <tbody id="tabla-historial" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== USUARIOS (admin) ===================== -->
+    <section id="tab-usuarios" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-6 h-fit">
+            <h2 id="usr-titulo" class="text-base font-semibold mb-3">➕ Nuevo usuario</h2>
+            <form id="form-usuario" class="space-y-3">
+                <input type="hidden" id="usr_id">
+                <div><label class="lbl">Nombre</label><input type="text" id="usr_nombre" required minlength="2" maxlength="100" class="inp"></div>
+                <div><label class="lbl">Correo</label><input type="email" id="usr_email" required class="inp"></div>
+                <div><label class="lbl" id="usr_pass_lbl">Contraseña (mín. 6)</label><input type="password" id="usr_pass" required minlength="6" maxlength="72" autocomplete="new-password" class="inp"></div>
+                <div>
+                    <label class="lbl">Rol</label>
+                    <select id="usr_rol" class="inp">
+                        <option value="almacenista">Almacenista</option>
+                        <option value="administrador">Administrador</option>
+                    </select>
+                </div>
+                <label id="usr_activo_wrap" class="hidden flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" id="usr_activo" checked class="w-4 h-4 accent-indigo-600"> Cuenta activa</label>
+                <div class="flex gap-2">
+                    <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 rounded-xl text-sm">Guardar</button>
+                    <button type="button" id="usr-cancel" class="hidden px-4 bg-slate-100 hover:bg-slate-200 rounded-xl text-sm">Cancelar</button>
+                </div>
+            </form>
+            <div class="mt-4 text-[11px] text-slate-400 leading-relaxed">
+                <b>Administrador:</b> todo (catálogo, ajustes, usuarios).<br>
+                <b>Almacenista:</b> consulta y registra entradas/salidas.
+            </div>
+        </div>
+        <div class="lg:col-span-2 card p-6">
+            <h2 class="text-lg font-semibold mb-4">Usuarios</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                        <th class="pb-3">Usuario</th><th class="pb-3">Rol</th><th class="pb-3">Estado</th><th class="pb-3 text-right">Acciones</th>
+                    </tr></thead>
+                    <tbody id="tabla-usuarios" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- ===================== MODAL PRODUCTO ===================== -->
+<div id="modal-prod" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto fade">
+        <div class="flex justify-between items-center mb-4">
+            <h2 id="prod-titulo" class="text-lg font-semibold">Nuevo producto</h2>
+            <button id="prod-cerrar" class="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
+        </div>
+        <form id="form-producto" class="space-y-3">
+            <input type="hidden" id="prod_id">
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="lbl">Nombre</label><input type="text" id="prod_nombre" required class="inp"></div>
+                <div><label class="lbl">Código de barras</label><input type="text" id="prod_codigo" required class="inp"></div>
+            </div>
+            <div><label class="lbl">Descripción</label><input type="text" id="prod_desc" class="inp"></div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="lbl">Categoría</label><select id="prod_categoria" class="inp"></select></div>
+                <div><label class="lbl">Proveedor</label><select id="prod_proveedor" class="inp"></select></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="lbl">Precio compra</label><input type="number" min="0" step="0.01" id="prod_pcompra" required class="inp"></div>
+                <div><label class="lbl">Precio venta</label><input type="number" min="0" step="0.01" id="prod_pventa" required class="inp"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="lbl">Stock inicial</label><input type="number" min="0" id="prod_stock" value="0" required class="inp"></div>
+                <div><label class="lbl">Stock mínimo</label><input type="number" min="0" id="prod_stockmin" value="5" required class="inp"></div>
+            </div>
+            <p id="prod-hint" class="hidden text-[11px] text-slate-400">El stock actual solo se modifica con movimientos (entrada, salida o ajuste).</p>
+            <div class="flex gap-2 pt-2">
+                <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 rounded-xl text-sm">Guardar</button>
+                <button type="button" id="prod-cancelar" class="px-4 bg-slate-100 hover:bg-slate-200 rounded-xl text-sm">Cancelar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="toasts" class="fixed bottom-4 right-4 space-y-2 z-50"></div>
+
+<script>
+const API_URL = window.location.protocol === 'file:' ? "http://127.0.0.1:8002" : "";
+const TOKEN_KEY = 'inv_token', USER_KEY = 'inv_user';
+const TABS = ['inventario', 'categorias', 'proveedores', 'historial', 'usuarios'];
+const state = { user: null, productos: [], categorias: [], proveedores: [], historial: [], usuarios: [] };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const val = id => $(id).value.trim();
+const nullIfEmpty = v => v === '' ? null : v;
+const esAdmin = () => state.user && state.user.rol === 'administrador';
+const money = n => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// ---------- API con token ----------
+async function api(path, method = 'GET', body, auth = true) {
+    const headers = {};
+    if (body) headers['Content-Type'] = 'application/json';
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (auth && token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(API_URL + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+        if (res.status === 401 && auth) { cerrarSesion('Tu sesión expiró. Inicia sesión de nuevo.'); throw new Error('Sesión expirada'); }
+        let d = data && data.detail;
+        if (Array.isArray(d)) d = d.map(e => `${(e.loc || []).slice(1).join('.')}: ${e.msg}`).join('; ');
+        throw new Error(d || `Error ${res.status}`);
+    }
+    return data;
+}
+function toast(msg, ok = true) {
+    const el = document.createElement('div');
+    el.className = `px-4 py-2 rounded-xl text-sm font-medium shadow-lg text-white fade ${ok ? 'bg-emerald-600' : 'bg-red-600'}`;
+    el.textContent = msg;
+    $('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+}
+async function accion(fn, okMsg) {
+    try { await fn(); if (okMsg) toast(okMsg); }
+    catch (e) { if (e.message !== 'Sesión expirada') toast(e.message, false); }
+}
+
+// ---------- Sesión ----------
+function mostrarAuth(msg) {
+    $('app').classList.add('hidden'); $('auth').classList.remove('hidden');
+    const err = $('auth-error');
+    if (msg) { err.textContent = msg; err.classList.remove('hidden'); } else err.classList.add('hidden');
+}
+function cerrarSesion(msg) {
+    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY);
+    state.user = null; mostrarAuth(msg);
+}
+$('btn-salir').onclick = () => cerrarSesion();
+let rolLogin = 'administrador';
+function elegirRol(r) {
+    rolLogin = r;
+    $('rol-administrador').classList.toggle('active', r === 'administrador');
+    $('rol-almacenista').classList.toggle('active', r === 'almacenista');
+    $('l_email').placeholder = r === 'administrador' ? 'admin@inventario.com' : 'almacen@inventario.com';
+}
+$('rol-administrador').onclick = () => elegirRol('administrador');
+$('rol-almacenista').onclick = () => elegirRol('almacenista');
+elegirRol('administrador');
+$('form-login').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+        const data = await api('/auth/login', 'POST', { email: $('l_email').value, password: $('l_pass').value, rol: rolLogin }, false);
+        localStorage.setItem(TOKEN_KEY, data.access_token);
+        localStorage.setItem(USER_KEY, JSON.stringify(data.usuario));
+        $('l_pass').value = '';
+        iniciarApp(data.usuario);
+    } catch (err) { mostrarAuth(err.message); }
+});
+
+function iniciarApp(user) {
+    state.user = user;
+    $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+    $('u-nombre').textContent = user.nombre;
+    const r = $('u-rol');
+    r.textContent = esAdmin() ? 'ADMINISTRADOR' : 'ALMACENISTA';
+    r.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full ' + (esAdmin() ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-sky-100 text-sky-700');
+    // Elementos exclusivos del administrador
+    document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !esAdmin()));
+    document.querySelectorAll('.col-acciones').forEach(el => el.classList.toggle('hidden', !esAdmin()));
+    $('tab-btn-usuarios').classList.toggle('hidden', !esAdmin());
+    $('hint-ajuste').textContent = esAdmin() ? 'ENTRADA suma, SALIDA resta. En AJUSTE, la cantidad es el nuevo stock total.' : 'ENTRADA suma al stock y SALIDA resta. Los ajustes los hace un administrador.';
+    if (!esAdmin() && $('tipo_movimiento').value === 'AJUSTE') $('tipo_movimiento').value = 'ENTRADA';
+    cambiarTab('inventario');
+    cargarTodo();
+}
+
+// ---------- Pestañas ----------
+document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => cambiarTab(btn.dataset.tab)));
+function cambiarTab(t) {
+    if (t === 'usuarios' && !esAdmin()) t = 'inventario';
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    TABS.forEach(x => $('tab-' + x).classList.toggle('hidden', x !== t));
+    if (t === 'historial') cargarHistorial();
+    if (t === 'usuarios') cargarUsuarios();
+}
+
+// ---------- Carga ----------
+async function cargarTodo() {
+    try {
+        const [p, c, pv] = await Promise.all([api('/productos'), api('/categorias'), api('/proveedores')]);
+        state.productos = p.productos || []; state.categorias = c.categorias || []; state.proveedores = pv.proveedores || [];
+        renderTodo();
+    } catch (e) { if (e.message !== 'Sesión expirada') toast('No se pudo cargar: ' + e.message, false); }
+}
+function renderTodo() { renderProductos(); renderCategorias(); renderProveedores(); renderSelects(); renderAlerta(); renderStats(); }
+
+function renderAlerta() {
+    const n = state.productos.filter(p => p.stock_actual <= p.stock_minimo).length;
+    const b = $('badge-alerta');
+    if (n > 0) { b.textContent = `⚠️ ${n} producto(s) con stock bajo`; b.classList.remove('hidden'); b.classList.add('flex'); }
+    else { b.classList.add('hidden'); b.classList.remove('flex'); }
+}
+function renderStats() {
+    const P = state.productos;
+    $('s-prod').textContent = P.length;
+    $('s-unid').textContent = P.reduce((a, p) => a + p.stock_actual, 0).toLocaleString('es-MX');
+    $('s-bajo').textContent = P.filter(p => p.stock_actual <= p.stock_minimo).length;
+    $('s-valor').textContent = money(P.reduce((a, p) => a + p.stock_actual * Number(p.precio_compra), 0));
+}
+
+// ---------- Productos ----------
+function renderProductos() {
+    const q = $('buscar').value.trim().toLowerCase();
+    const lista = state.productos.filter(p =>
+        !q || [p.producto, p.codigo_barras, p.categoria, p.proveedor].some(x => (x || '').toLowerCase().includes(q)));
+    const cols = esAdmin() ? 6 : 5;
+    $('tabla-productos').innerHTML = lista.length ? lista.map(p => {
+        const bajo = p.stock_actual <= p.stock_minimo;
+        const stockCls = bajo ? 'text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-md' : 'text-slate-700';
+        return `<tr class="hover:bg-slate-50/60">
+            <td class="py-3 font-medium text-slate-900">#${p.id_producto} <span class="text-slate-700">${esc(p.producto)}</span><br><span class="text-xs text-slate-400 font-normal">${esc(p.codigo_barras)}</span></td>
+            <td class="py-3 text-slate-500 text-xs">${esc(p.categoria) || 'N/D'}</td>
+            <td class="py-3 text-slate-500 text-xs">${esc(p.proveedor) || 'N/D'}</td>
+            <td class="py-3"><span class="${stockCls}">${p.stock_actual}</span><span class="text-[11px] text-slate-400"> / mín ${p.stock_minimo}</span></td>
+            <td class="py-3 text-slate-600 text-xs">${money(p.precio_venta)}</td>
+            ${esAdmin() ? `<td class="py-3 text-right whitespace-nowrap">
+                <button class="btn-ico bg-indigo-50 text-indigo-700 hover:bg-indigo-100" onclick="editarProducto(${p.id_producto})">Editar</button>
+                <button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarProducto(${p.id_producto})">Eliminar</button>
+            </td>` : ''}</tr>`;
+    }).join('') : `<tr><td colspan="${cols}" class="py-8 text-center text-slate-400">Sin productos</td></tr>`;
+}
+function opciones(lista, idKey, nameKey, placeholder, selected) {
+    return `<option value="">${placeholder}</option>` + lista.map(x =>
+        `<option value="${x[idKey]}" ${String(x[idKey]) === String(selected) ? 'selected' : ''}>${esc(x[nameKey])}</option>`).join('');
+}
+function renderSelects() {
+    const c = $('prod_categoria').value, pv = $('prod_proveedor').value, m = $('mov_id_producto').value;
+    $('prod_categoria').innerHTML = opciones(state.categorias, 'id_categoria', 'nombre', 'Sin categoría', c);
+    $('prod_proveedor').innerHTML = opciones(state.proveedores, 'id_proveedor', 'nombre_empresa', 'Sin proveedor', pv);
+    $('mov_id_producto').innerHTML = state.productos.map(p =>
+        `<option value="${p.id_producto}" ${String(p.id_producto) === m ? 'selected' : ''}>#${p.id_producto} · ${esc(p.producto)} (stock ${p.stock_actual})</option>`).join('');
+}
+function abrirModal(p) {
+    const edit = !!p;
+    $('prod-titulo').textContent = edit ? `Editar producto #${p.id_producto}` : 'Nuevo producto';
+    $('prod_id').value = edit ? p.id_producto : '';
+    $('prod_nombre').value = edit ? p.producto : '';
+    $('prod_codigo').value = edit ? p.codigo_barras : '';
+    $('prod_desc').value = edit ? (p.descripcion || '') : '';
+    renderSelects();
+    $('prod_categoria').value = edit && p.id_categoria ? p.id_categoria : '';
+    $('prod_proveedor').value = edit && p.id_proveedor ? p.id_proveedor : '';
+    $('prod_pcompra').value = edit ? p.precio_compra : '';
+    $('prod_pventa').value = edit ? p.precio_venta : '';
+    $('prod_stock').value = edit ? p.stock_actual : 0;
+    $('prod_stock').disabled = edit;
+    $('prod_stockmin').value = edit ? p.stock_minimo : 5;
+    $('prod-hint').classList.toggle('hidden', !edit);
+    $('modal-prod').classList.remove('hidden');
+}
+const cerrarModal = () => $('modal-prod').classList.add('hidden');
+window.editarProducto = id => abrirModal(state.productos.find(p => p.id_producto === id));
+window.eliminarProducto = id => {
+    const p = state.productos.find(x => x.id_producto === id);
+    if (!confirm(`¿Eliminar "${p.producto}"? Esta acción no se puede deshacer.`)) return;
+    accion(async () => { await api(`/productos/${id}`, 'DELETE'); await cargarTodo(); }, 'Producto eliminado');
+};
+$('btn-nuevo-prod').onclick = () => abrirModal(null);
+$('prod-cerrar').onclick = cerrarModal; $('prod-cancelar').onclick = cerrarModal;
+$('buscar').addEventListener('input', renderProductos);
+$('form-producto').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('prod_id').value;
+    const payload = {
+        codigo_barras: val('prod_codigo'), nombre: val('prod_nombre'), descripcion: nullIfEmpty(val('prod_desc')),
+        id_categoria: $('prod_categoria').value ? parseInt($('prod_categoria').value) : null,
+        id_proveedor: $('prod_proveedor').value ? parseInt($('prod_proveedor').value) : null,
+        precio_compra: parseFloat($('prod_pcompra').value), precio_venta: parseFloat($('prod_pventa').value),
+        stock_minimo: parseInt($('prod_stockmin').value)
+    };
+    if (!id) payload.stock_actual = parseInt($('prod_stock').value);
+    accion(async () => {
+        await api(id ? `/productos/${id}` : '/productos', id ? 'PUT' : 'POST', payload);
+        cerrarModal(); await cargarTodo();
+    }, id ? 'Producto actualizado' : 'Producto registrado');
+});
+
+// ---------- Movimientos ----------
+$('form-movimiento').addEventListener('submit', e => {
+    e.preventDefault();
+    const payload = { id_producto: parseInt($('mov_id_producto').value), tipo_movimiento: $('tipo_movimiento').value,
+                      cantidad: parseInt($('cantidad').value), motivo: val('motivo') };
+    accion(async () => {
+        await api('/movimientos', 'POST', payload);
+        $('cantidad').value = ''; $('motivo').value = '';
+        await cargarTodo();
+    }, 'Movimiento registrado');
+});
+
+// ---------- Historial ----------
+const BADGE = { ENTRADA: 'bg-emerald-100 text-emerald-700', SALIDA: 'bg-red-100 text-red-700', AJUSTE: 'bg-amber-100 text-amber-700' };
+async function cargarHistorial() {
+    try {
+        state.historial = (await api('/movimientos?limite=100')).movimientos || [];
+        $('tabla-historial').innerHTML = state.historial.length ? state.historial.map(h => `
+            <tr class="hover:bg-slate-50/60">
+                <td class="py-3 text-xs text-slate-500 whitespace-nowrap">${esc(new Date(h.fecha_movimiento).toLocaleString('es-MX'))}</td>
+                <td class="py-3 font-medium">${esc(h.producto) || '<span class="text-slate-400">(eliminado)</span>'}</td>
+                <td class="py-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${BADGE[h.tipo_movimiento] || 'bg-slate-100 text-slate-600'}">${esc(h.tipo_movimiento)}</span></td>
+                <td class="py-3">${h.cantidad}</td>
+                <td class="py-3 text-slate-500">${esc(h.motivo)}</td>
+                <td class="py-3 text-xs text-slate-500">${esc(h.usuario) || '—'}</td></tr>`).join('')
+            : '<tr><td colspan="6" class="py-8 text-center text-slate-400">Aún no hay movimientos</td></tr>';
+    } catch (e) { if (e.message !== 'Sesión expirada') toast(e.message, false); }
+}
+$('btn-refrescar-hist').onclick = cargarHistorial;
+
+// ---------- Categorías ----------
+function renderCategorias() {
+    $('wrap-cat').classList.toggle('lg:col-span-2', esAdmin()); $('wrap-cat').classList.toggle('lg:col-span-3', !esAdmin());
+    $('tabla-categorias').innerHTML = state.categorias.length ? state.categorias.map(c => `
+        <tr class="hover:bg-slate-50/60">
+            <td class="py-3 text-slate-400">#${c.id_categoria}</td>
+            <td class="py-3 font-medium">${esc(c.nombre)}</td>
+            ${esAdmin() ? `<td class="py-3 text-right whitespace-nowrap">
+                <button class="btn-ico bg-indigo-50 text-indigo-700 hover:bg-indigo-100" onclick="editarCategoria(${c.id_categoria})">Editar</button>
+                <button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarCategoria(${c.id_categoria})">Eliminar</button>
+            </td>` : ''}</tr>`).join('') : `<tr><td colspan="3" class="py-6 text-center text-slate-400">Sin categorías</td></tr>`;
+}
+function resetCategoria() {
+    $('form-categoria').reset(); $('cat_id').value = '';
+    $('cat-titulo').textContent = '➕ Nueva categoría'; $('cat-cancel').classList.add('hidden');
+}
+window.editarCategoria = id => {
+    const c = state.categorias.find(x => x.id_categoria === id);
+    $('cat_id').value = id; $('cat_nombre').value = c.nombre;
+    $('cat-titulo').textContent = `✏️ Editar categoría #${id}`; $('cat-cancel').classList.remove('hidden'); $('cat_nombre').focus();
+};
+window.eliminarCategoria = id => {
+    const c = state.categorias.find(x => x.id_categoria === id);
+    if (!confirm(`¿Eliminar la categoría "${c.nombre}"?`)) return;
+    accion(async () => { await api(`/categorias/${id}`, 'DELETE'); resetCategoria(); await cargarTodo(); }, 'Categoría eliminada');
+};
+$('cat-cancel').onclick = resetCategoria;
+$('form-categoria').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('cat_id').value;
+    accion(async () => {
+        await api(id ? `/categorias/${id}` : '/categorias', id ? 'PUT' : 'POST', { nombre: val('cat_nombre') });
+        resetCategoria(); await cargarTodo();
+    }, id ? 'Categoría actualizada' : 'Categoría creada');
+});
+
+// ---------- Proveedores ----------
+function renderProveedores() {
+    $('wrap-prov').classList.toggle('lg:col-span-2', esAdmin()); $('wrap-prov').classList.toggle('lg:col-span-3', !esAdmin());
+    $('tabla-proveedores').innerHTML = state.proveedores.length ? state.proveedores.map(p => `
+        <tr class="hover:bg-slate-50/60">
+            <td class="py-3 font-medium">#${p.id_proveedor} <span class="text-slate-700">${esc(p.nombre_empresa)}</span></td>
+            <td class="py-3 text-xs text-slate-500">${esc(p.contacto_nombre) || '—'}</td>
+            <td class="py-3 text-xs text-slate-500">${esc(p.telefono) || '—'}</td>
+            <td class="py-3 text-xs text-slate-500">${esc(p.email) || '—'}</td>
+            ${esAdmin() ? `<td class="py-3 text-right whitespace-nowrap">
+                <button class="btn-ico bg-indigo-50 text-indigo-700 hover:bg-indigo-100" onclick="editarProveedor(${p.id_proveedor})">Editar</button>
+                <button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarProveedor(${p.id_proveedor})">Eliminar</button>
+            </td>` : ''}</tr>`).join('') : `<tr><td colspan="5" class="py-6 text-center text-slate-400">Sin proveedores</td></tr>`;
+}
+function resetProveedor() {
+    $('form-proveedor').reset(); $('prov_id').value = '';
+    $('prov-titulo').textContent = '➕ Nuevo proveedor'; $('prov-cancel').classList.add('hidden');
+}
+window.editarProveedor = id => {
+    const p = state.proveedores.find(x => x.id_proveedor === id);
+    $('prov_id').value = id; $('prov_empresa').value = p.nombre_empresa; $('prov_contacto').value = p.contacto_nombre || '';
+    $('prov_tel').value = p.telefono || ''; $('prov_email').value = p.email || ''; $('prov_dir').value = p.direccion || '';
+    $('prov-titulo').textContent = `✏️ Editar proveedor #${id}`; $('prov-cancel').classList.remove('hidden'); $('prov_empresa').focus();
+};
+window.eliminarProveedor = id => {
+    const p = state.proveedores.find(x => x.id_proveedor === id);
+    if (!confirm(`¿Eliminar al proveedor "${p.nombre_empresa}"?`)) return;
+    accion(async () => { await api(`/proveedores/${id}`, 'DELETE'); resetProveedor(); await cargarTodo(); }, 'Proveedor eliminado');
+};
+$('prov-cancel').onclick = resetProveedor;
+$('form-proveedor').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('prov_id').value;
+    const payload = { nombre_empresa: val('prov_empresa'), contacto_nombre: nullIfEmpty(val('prov_contacto')),
+        telefono: nullIfEmpty(val('prov_tel')), email: nullIfEmpty(val('prov_email')), direccion: nullIfEmpty(val('prov_dir')) };
+    accion(async () => {
+        await api(id ? `/proveedores/${id}` : '/proveedores', id ? 'PUT' : 'POST', payload);
+        resetProveedor(); await cargarTodo();
+    }, id ? 'Proveedor actualizado' : 'Proveedor registrado');
+});
+
+// ---------- Usuarios (admin) ----------
+async function cargarUsuarios() {
+    try {
+        state.usuarios = (await api('/usuarios')).usuarios || [];
+        $('tabla-usuarios').innerHTML = state.usuarios.map(u => {
+            const yo = u.id_usuario === state.user.id_usuario;
+            return `<tr class="hover:bg-slate-50/60">
+                <td class="py-3"><span class="font-medium">${esc(u.nombre)}</span>${yo ? ' <span class="text-[11px] text-slate-400">(tú)</span>' : ''}<br><span class="text-xs text-slate-400">${esc(u.email)}</span></td>
+                <td class="py-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${u.rol === 'administrador' ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-sky-100 text-sky-700'}">${u.rol === 'administrador' ? 'ADMINISTRADOR' : 'ALMACENISTA'}</span></td>
+                <td class="py-3"><span class="text-xs ${u.activo ? 'text-emerald-600' : 'text-slate-400'}">${u.activo ? '● Activo' : '○ Desactivado'}</span></td>
+                <td class="py-3 text-right whitespace-nowrap">
+                    <button class="btn-ico bg-indigo-50 text-indigo-700 hover:bg-indigo-100" onclick="editarUsuario(${u.id_usuario})">Editar</button>
+                    ${yo ? '' : `<button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarUsuario(${u.id_usuario})">Eliminar</button>`}
+                </td></tr>`;
+        }).join('');
+    } catch (e) { if (e.message !== 'Sesión expirada') toast(e.message, false); }
+}
+function resetUsuario() {
+    $('form-usuario').reset(); $('usr_id').value = '';
+    $('usr_email').disabled = false; $('usr_pass').required = true;
+    $('usr_pass_lbl').textContent = 'Contraseña (mín. 6)';
+    $('usr_activo_wrap').classList.add('hidden');
+    $('usr-titulo').textContent = '➕ Nuevo usuario'; $('usr-cancel').classList.add('hidden');
+}
+window.editarUsuario = id => {
+    const u = state.usuarios.find(x => x.id_usuario === id);
+    $('usr_id').value = id; $('usr_nombre').value = u.nombre; $('usr_email').value = u.email; $('usr_email').disabled = true;
+    $('usr_rol').value = u.rol; $('usr_activo').checked = u.activo; $('usr_pass').value = ''; $('usr_pass').required = false;
+    $('usr_pass_lbl').textContent = 'Nueva contraseña (opcional)';
+    $('usr_activo_wrap').classList.remove('hidden');
+    $('usr-titulo').textContent = `✏️ Editar usuario #${id}`; $('usr-cancel').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+window.eliminarUsuario = id => {
+    const u = state.usuarios.find(x => x.id_usuario === id);
+    if (!confirm(`¿Eliminar a "${u.nombre}"? Sus movimientos quedarán en el historial sin usuario.`)) return;
+    accion(async () => { await api(`/usuarios/${id}`, 'DELETE'); resetUsuario(); await cargarUsuarios(); }, 'Usuario eliminado');
+};
+$('usr-cancel').onclick = resetUsuario;
+$('form-usuario').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('usr_id').value;
+    accion(async () => {
+        if (id) {
+            await api(`/usuarios/${id}`, 'PUT', { nombre: val('usr_nombre'), rol: $('usr_rol').value,
+                activo: $('usr_activo').checked, password: nullIfEmpty($('usr_pass').value) });
+        } else {
+            await api('/usuarios', 'POST', { nombre: val('usr_nombre'), email: val('usr_email'),
+                password: $('usr_pass').value, rol: $('usr_rol').value });
+        }
+        resetUsuario(); await cargarUsuarios();
+    }, id ? 'Usuario actualizado' : 'Usuario creado');
+});
+
+// ---------- Arranque ----------
+(async function () {
+    if (!localStorage.getItem(TOKEN_KEY)) return mostrarAuth();
+    try { iniciarApp(await api('/auth/me')); }   // valida el token con el servidor
+    catch (_) { mostrarAuth(); }
+})();
+</script>
+</body>
+</html>

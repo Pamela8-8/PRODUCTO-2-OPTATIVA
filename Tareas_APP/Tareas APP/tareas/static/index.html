@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestor de Tareas</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .inp { width:100%; padding:.6rem .85rem; border-radius:.75rem; border:1px solid #e2e8f0; font-size:.875rem; background:#fff; outline:none; transition:.15s; }
+    .inp:focus { border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.18); }
+    .lbl { display:block; font-size:11px; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.04em; margin-bottom:.3rem; }
+    .chip { padding:.35rem .9rem; border-radius:999px; font-size:.8rem; font-weight:500; background:#f1f5f9; color:#475569; transition:.15s; }
+    .chip:hover { background:#e2e8f0; }
+    .chip.active { background:#4f46e5; color:#fff; }
+    .tab-btn { padding:.5rem 1.1rem; border-radius:.75rem; font-size:.875rem; font-weight:500; color:#475569; transition:.15s; }
+    .tab-btn:hover { background:#f1f5f9; }
+    .tab-btn.active { background:#4f46e5; color:#fff; }
+    .btn-ico { font-size:.75rem; padding:.3rem .7rem; border-radius:.5rem; font-weight:500; transition:.15s; }
+    .card { background:#fff; border:1px solid #f1f5f9; border-radius:1rem; box-shadow:0 1px 3px rgba(15,23,42,.06); }
+    .fade { animation: fade .25s ease; }
+    @keyframes fade { from { opacity:0; transform: translateY(6px);} to { opacity:1; transform:none; } }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+<!-- ===================== LOGIN / REGISTRO ===================== -->
+<div id="auth" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-500">
+    <div class="w-full max-w-md fade">
+        <div class="text-center text-white mb-6">
+            <div class="text-5xl mb-2">✅</div>
+            <h1 class="text-3xl font-bold">Gestor de Tareas</h1>
+            <p class="text-indigo-100 text-sm mt-1">Organiza tu día de forma simple y segura</p>
+        </div>
+        <div class="bg-white rounded-3xl shadow-2xl p-7">
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl mb-5">
+                <button id="t-login" class="tab-btn active">Iniciar sesión</button>
+                <button id="t-registro" class="tab-btn">Crear cuenta</button>
+            </div>
+
+            <form id="form-login" class="space-y-4">
+                <div><label class="lbl">Correo</label><input id="l_email" type="email" required autocomplete="username" class="inp" placeholder="tucorreo@ejemplo.com"></div>
+                <div><label class="lbl">Contraseña</label><input id="l_pass" type="password" required autocomplete="current-password" class="inp" placeholder="••••••••"></div>
+                <button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">Entrar</button>
+            </form>
+
+            <form id="form-registro" class="hidden space-y-4">
+                <div><label class="lbl">Nombre</label><input id="r_nombre" type="text" required minlength="2" maxlength="80" class="inp" placeholder="Tu nombre"></div>
+                <div><label class="lbl">Correo</label><input id="r_email" type="email" required autocomplete="username" class="inp" placeholder="tucorreo@ejemplo.com"></div>
+                <div><label class="lbl">Contraseña (mín. 6)</label><input id="r_pass" type="password" required minlength="6" maxlength="72" autocomplete="new-password" class="inp" placeholder="••••••••"></div>
+                <button class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">Crear cuenta</button>
+            </form>
+            <p id="auth-error" class="hidden mt-4 text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2"></p>
+        </div>
+    </div>
+</div>
+
+<!-- ===================== APLICACIÓN ===================== -->
+<div id="app" class="hidden max-w-5xl mx-auto p-4 md:p-6">
+
+    <header class="card p-5 mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">✅ Gestor de Tareas</h1>
+            <p class="text-sm text-slate-500" id="subtitulo"></p>
+        </div>
+        <div class="flex items-center gap-3">
+            <div class="text-right">
+                <p id="u-nombre" class="text-sm font-semibold text-slate-800"></p>
+                <span id="u-rol" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <button id="btn-salir" class="text-sm px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-medium">Salir</button>
+        </div>
+    </header>
+
+    <nav id="tabs" class="hidden flex gap-2 mb-6 card p-2">
+        <button class="tab-btn active" data-tab="tareas">📝 Tareas</button>
+        <button class="tab-btn" data-tab="usuarios">👥 Usuarios</button>
+    </nav>
+
+    <!-- ===== TAREAS ===== -->
+    <section id="tab-tareas">
+        <div class="grid grid-cols-3 gap-3 md:gap-4 mb-6">
+            <div class="card p-4"><p class="text-xs text-slate-400 uppercase font-semibold">Total</p><p id="s-total" class="text-3xl font-bold text-slate-900">0</p></div>
+            <div class="card p-4"><p class="text-xs text-slate-400 uppercase font-semibold">Pendientes</p><p id="s-pend" class="text-3xl font-bold text-amber-500">0</p></div>
+            <div class="card p-4"><p class="text-xs text-slate-400 uppercase font-semibold">Completadas</p><p id="s-comp" class="text-3xl font-bold text-emerald-600">0</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 h-fit">
+                <h2 id="form-titulo" class="text-base font-semibold mb-3">➕ Nueva tarea</h2>
+                <form id="form-tarea" class="space-y-3">
+                    <input type="hidden" id="tarea_id">
+                    <div><label class="lbl">Título</label><input type="text" id="titulo" required maxlength="100" class="inp" placeholder="Ej. Entregar práctica"></div>
+                    <div><label class="lbl">Descripción</label><textarea id="descripcion" rows="3" maxlength="255" class="inp" placeholder="Opcional (máx. 255 caracteres)"></textarea></div>
+                    <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" id="completada" class="w-4 h-4 accent-indigo-600"> Marcar como completada</label>
+                    <div class="flex gap-2">
+                        <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 rounded-xl text-sm">Guardar</button>
+                        <button type="button" id="btn-cancelar" class="hidden px-4 bg-slate-100 hover:bg-slate-200 rounded-xl text-sm">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="lg:col-span-2 card p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <h2 id="lista-titulo" class="text-lg font-semibold">Mis tareas</h2>
+                    <div class="flex gap-2" id="filtros">
+                        <button class="chip active" data-f="todas">Todas</button>
+                        <button class="chip" data-f="pendientes">Pendientes</button>
+                        <button class="chip" data-f="completadas">Completadas</button>
+                    </div>
+                </div>
+                <ul id="lista" class="divide-y divide-slate-100"></ul>
+                <div class="flex items-center justify-between mt-4 pt-4 border-t border-slate-100">
+                    <button id="prev" class="text-sm px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed">← Anterior</button>
+                    <span id="pagina" class="text-sm text-slate-500"></span>
+                    <button id="next" class="text-sm px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed">Siguiente →</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== USUARIOS (solo admin) ===== -->
+    <section id="tab-usuarios" class="hidden">
+        <div class="card p-6">
+            <h2 class="text-lg font-semibold mb-1">Usuarios registrados</h2>
+            <p class="text-sm text-slate-500 mb-4">Solo los administradores ven esta sección. Puedes cambiar roles o eliminar cuentas (se borran también sus tareas).</p>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                        <th class="pb-3">Usuario</th><th class="pb-3">Rol</th><th class="pb-3">Tareas</th><th class="pb-3 text-right">Acciones</th>
+                    </tr></thead>
+                    <tbody id="tabla-usuarios" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+<div id="toasts" class="fixed bottom-4 right-4 space-y-2 z-50"></div>
+
+<script>
+const API_URL = window.location.protocol === 'file:' ? "http://127.0.0.1:8001" : "";
+const TOKEN_KEY = 'tareas_token', USER_KEY = 'tareas_user';
+const PAGE_SIZE = 10;
+const state = { user: null, tareas: [], pagina: 0, hayMas: false, filtro: 'todas', usuarios: [] };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esAdmin = () => state.user && state.user.rol === 'admin';
+
+// ---------- API con token ----------
+async function api(path, method = 'GET', body, auth = true) {
+    const headers = {};
+    if (body) headers['Content-Type'] = 'application/json';
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (auth && token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(API_URL + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 204) return null;
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+        if (res.status === 401 && auth) { cerrarSesion('Tu sesión expiró. Inicia sesión de nuevo.'); throw new Error('Sesión expirada'); }
+        let d = data && data.detail;
+        if (Array.isArray(d)) d = d.map(e => `${(e.loc || []).slice(1).join('.')}: ${e.msg}`).join('; ');
+        throw new Error(d || `Error ${res.status}`);
+    }
+    return data;
+}
+
+function toast(msg, ok = true) {
+    const el = document.createElement('div');
+    el.className = `px-4 py-2 rounded-xl text-sm font-medium shadow-lg text-white fade ${ok ? 'bg-emerald-600' : 'bg-red-600'}`;
+    el.textContent = msg;
+    $('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+}
+async function accion(fn, okMsg) {
+    try { await fn(); if (okMsg) toast(okMsg); }
+    catch (e) { if (e.message !== 'Sesión expirada') toast(e.message, false); }
+}
+
+// ---------- Sesión ----------
+function mostrarAuth(msg) {
+    $('app').classList.add('hidden');
+    $('auth').classList.remove('hidden');
+    const err = $('auth-error');
+    if (msg) { err.textContent = msg; err.classList.remove('hidden'); } else err.classList.add('hidden');
+}
+function guardarSesion(data) {
+    localStorage.setItem(TOKEN_KEY, data.access_token);
+    localStorage.setItem(USER_KEY, JSON.stringify(data.usuario));
+    iniciarApp(data.usuario);
+}
+function cerrarSesion(msg) {
+    localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY);
+    state.user = null;
+    mostrarAuth(msg);
+}
+
+$('t-login').onclick = () => cambiarAuth('login');
+$('t-registro').onclick = () => cambiarAuth('registro');
+function cambiarAuth(t) {
+    $('t-login').classList.toggle('active', t === 'login');
+    $('t-registro').classList.toggle('active', t === 'registro');
+    $('form-login').classList.toggle('hidden', t !== 'login');
+    $('form-registro').classList.toggle('hidden', t !== 'registro');
+    $('auth-error').classList.add('hidden');
+}
+$('form-login').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { guardarSesion(await api('/auth/login', 'POST', { email: $('l_email').value, password: $('l_pass').value }, false)); }
+    catch (err) { mostrarAuth(err.message); }
+});
+$('form-registro').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { guardarSesion(await api('/auth/register', 'POST',
+        { nombre: $('r_nombre').value, email: $('r_email').value, password: $('r_pass').value }, false)); }
+    catch (err) { mostrarAuth(err.message); }
+});
+$('btn-salir').onclick = () => cerrarSesion();
+
+function iniciarApp(user) {
+    state.user = user;
+    $('auth').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    $('u-nombre').textContent = user.nombre;
+    const rol = $('u-rol');
+    rol.textContent = esAdmin() ? 'ADMINISTRADOR' : 'USUARIO';
+    rol.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full ' + (esAdmin() ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-indigo-100 text-indigo-700');
+    $('subtitulo').textContent = esAdmin() ? 'Vista de administrador: ves las tareas de todos' : 'Tus tareas personales';
+    $('lista-titulo').textContent = esAdmin() ? 'Todas las tareas' : 'Mis tareas';
+    $('tabs').classList.toggle('hidden', !esAdmin());
+    $('tabs').classList.toggle('flex', esAdmin());
+    cambiarTab('tareas');
+    state.pagina = 0; state.filtro = 'todas';
+    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.f === 'todas'));
+    resetForm();
+    cargar();
+}
+
+// ---------- Pestañas ----------
+document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
+function cambiarTab(t) {
+    document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    $('tab-tareas').classList.toggle('hidden', t !== 'tareas');
+    $('tab-usuarios').classList.toggle('hidden', t !== 'usuarios');
+    if (t === 'usuarios') cargarUsuarios();
+}
+
+// ---------- Tareas ----------
+async function cargar() {
+    try {
+        const [data, r] = await Promise.all([
+            api(`/tareas/?skip=${state.pagina * PAGE_SIZE}&limit=${PAGE_SIZE + 1}&estado=${state.filtro}`),
+            api('/tareas/resumen')
+        ]);
+        state.hayMas = data.length > PAGE_SIZE;
+        state.tareas = data.slice(0, PAGE_SIZE);
+        if (state.tareas.length === 0 && state.pagina > 0) { state.pagina--; return cargar(); }
+        $('s-total').textContent = r.total; $('s-pend').textContent = r.pendientes; $('s-comp').textContent = r.completadas;
+        render();
+    } catch (e) { if (e.message !== 'Sesión expirada') toast('No se pudo cargar: ' + e.message, false); }
+}
+
+function render() {
+    $('lista').innerHTML = state.tareas.length ? state.tareas.map(x => `
+        <li class="py-3 flex items-start gap-3 fade">
+            <input type="checkbox" ${x.completada ? 'checked' : ''} onchange="toggle(${x.id}, this.checked)" class="mt-1 w-4 h-4 accent-indigo-600 cursor-pointer">
+            <div class="flex-1 min-w-0">
+                <p class="font-medium ${x.completada ? 'line-through text-slate-400' : 'text-slate-900'} break-words">${esc(x.titulo)}</p>
+                ${x.descripcion ? `<p class="text-sm text-slate-500 break-words">${esc(x.descripcion)}</p>` : ''}
+                <span class="text-[11px] text-slate-400">#${x.id}${esAdmin() && x.propietario ? ' · 👤 ' + esc(x.propietario) : ''}</span>
+            </div>
+            <div class="whitespace-nowrap">
+                <button class="btn-ico bg-indigo-50 text-indigo-700 hover:bg-indigo-100" onclick="editar(${x.id})">Editar</button>
+                <button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="borrar(${x.id})">Eliminar</button>
+            </div>
+        </li>`).join('') : '<li class="py-10 text-center text-slate-400">No hay tareas para mostrar 🎉</li>';
+    $('pagina').textContent = `Página ${state.pagina + 1}`;
+    $('prev').disabled = state.pagina === 0;
+    $('next').disabled = !state.hayMas;
+}
+
+function resetForm() {
+    $('form-tarea').reset(); $('tarea_id').value = '';
+    $('form-titulo').textContent = '➕ Nueva tarea';
+    $('btn-cancelar').classList.add('hidden');
+}
+window.editar = id => {
+    const x = state.tareas.find(t => t.id === id);
+    $('tarea_id').value = id; $('titulo').value = x.titulo;
+    $('descripcion').value = x.descripcion || ''; $('completada').checked = !!x.completada;
+    $('form-titulo').textContent = `✏️ Editar tarea #${id}`;
+    $('btn-cancelar').classList.remove('hidden');
+    $('titulo').focus(); window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+$('btn-cancelar').onclick = resetForm;
+
+$('form-tarea').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('tarea_id').value;
+    const desc = $('descripcion').value.trim();
+    const payload = { titulo: $('titulo').value.trim(), descripcion: desc === '' ? null : desc, completada: $('completada').checked };
+    accion(async () => {
+        if (id) await api(`/tareas/${id}`, 'PUT', payload);
+        else { await api('/tareas/', 'POST', payload); state.pagina = 0; }
+        resetForm(); await cargar();
+    }, id ? 'Tarea actualizada' : 'Tarea creada');
+});
+window.toggle = (id, v) => accion(async () => { await api(`/tareas/${id}`, 'PUT', { completada: v }); await cargar(); });
+window.borrar = id => {
+    const x = state.tareas.find(t => t.id === id);
+    if (!confirm(`¿Eliminar la tarea "${x.titulo}"?`)) return;
+    if ($('tarea_id').value == id) resetForm();
+    accion(async () => { await api(`/tareas/${id}`, 'DELETE'); await cargar(); }, 'Tarea eliminada');
+};
+
+$('filtros').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    state.filtro = b.dataset.f; state.pagina = 0;
+    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === b));
+    cargar();
+});
+$('prev').onclick = () => { if (state.pagina > 0) { state.pagina--; cargar(); } };
+$('next').onclick = () => { if (state.hayMas) { state.pagina++; cargar(); } };
+
+// ---------- Usuarios (admin) ----------
+async function cargarUsuarios() {
+    try {
+        state.usuarios = await api('/usuarios');
+        $('tabla-usuarios').innerHTML = state.usuarios.map(u => {
+            const yo = u.id === state.user.id;
+            return `<tr class="hover:bg-slate-50/60">
+                <td class="py-3"><span class="font-medium">${esc(u.nombre)}</span>${yo ? ' <span class="text-[11px] text-slate-400">(tú)</span>' : ''}<br><span class="text-xs text-slate-400">${esc(u.email)}</span></td>
+                <td class="py-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${u.rol === 'admin' ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-indigo-100 text-indigo-700'}">${u.rol === 'admin' ? 'ADMIN' : 'USUARIO'}</span></td>
+                <td class="py-3 text-slate-600">${u.total_tareas}</td>
+                <td class="py-3 text-right whitespace-nowrap">${yo ? '<span class="text-xs text-slate-300">—</span>' : `
+                    <button class="btn-ico bg-indigo-50 text-indigo-700 hover:bg-indigo-100" onclick="cambiarRol(${u.id}, '${u.rol === 'admin' ? 'usuario' : 'admin'}')">Hacer ${u.rol === 'admin' ? 'usuario' : 'admin'}</button>
+                    <button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarUsuario(${u.id})">Eliminar</button>`}</td></tr>`;
+        }).join('');
+    } catch (e) { if (e.message !== 'Sesión expirada') toast(e.message, false); }
+}
+window.cambiarRol = (id, rol) => accion(async () => { await api(`/usuarios/${id}/rol`, 'PATCH', { rol }); await cargarUsuarios(); }, 'Rol actualizado');
+window.eliminarUsuario = id => {
+    const u = state.usuarios.find(x => x.id === id);
+    if (!confirm(`¿Eliminar a "${u.nombre}" y todas sus tareas?`)) return;
+    accion(async () => { await api(`/usuarios/${id}`, 'DELETE'); await cargarUsuarios(); }, 'Usuario eliminado');
+};
+
+// ---------- Arranque ----------
+(async function () {
+    if (!localStorage.getItem(TOKEN_KEY)) return mostrarAuth();
+    try { iniciarApp(await api('/auth/me')); }   // valida el token con el servidor
+    catch (_) { mostrarAuth(); }
+})();
+</script>
+</body>
+</html>

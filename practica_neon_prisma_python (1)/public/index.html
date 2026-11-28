@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Estudiantes</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .inp { width:100%; padding:.6rem .85rem; border-radius:.75rem; border:1px solid #e2e8f0; font-size:.875rem; background:#fff; outline:none; transition:.15s; }
+    .inp:focus { border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.18); }
+    .lbl { display:block; font-size:11px; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:.04em; margin-bottom:.3rem; }
+    .tab-btn { padding:.5rem 1rem; border-radius:.75rem; font-size:.875rem; font-weight:500; color:#475569; transition:.15s; }
+    .tab-btn:hover { background:#f1f5f9; }
+    .tab-btn.active { background:#4f46e5; color:#fff; }
+    .btn-ico { font-size:.75rem; padding:.3rem .7rem; border-radius:.5rem; font-weight:500; transition:.15s; }
+    .card { background:#fff; border:1px solid #f1f5f9; border-radius:1rem; box-shadow:0 1px 3px rgba(15,23,42,.06); }
+    .btn-ok { background:#059669; color:#fff; font-weight:500; padding:.55rem 1rem; border-radius:.75rem; font-size:.875rem; }
+    .btn-ok:hover { background:#047857; }
+    .btn-gris { background:#f1f5f9; padding:.55rem 1rem; border-radius:.75rem; font-size:.875rem; }
+    .btn-gris:hover { background:#e2e8f0; }
+    .rol-btn { padding:.65rem .5rem; border-radius:.75rem; border:2px solid #e2e8f0; font-size:.85rem; font-weight:600; color:#475569; background:#fff; transition:.15s; }
+    .rol-btn:hover { border-color:#a5b4fc; }
+    .rol-btn.active { border-color:#4f46e5; background:#eef2ff; color:#3730a3; }
+    .fade { animation: fade .25s ease; }
+    @keyframes fade { from { opacity:0; transform: translateY(6px);} to { opacity:1; transform:none; } }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+<!-- ===================== LOGIN ===================== -->
+<div id="auth" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-700 via-blue-600 to-cyan-500">
+    <div class="w-full max-w-md fade">
+        <div class="text-center text-white mb-6">
+            <div class="text-5xl mb-2">🎓</div>
+            <h1 class="text-3xl font-bold">Control de Estudiantes</h1>
+            <p class="text-blue-100 text-sm mt-1">Escuela ITP Conecta</p>
+        </div>
+        <div class="bg-white rounded-3xl shadow-2xl p-7">
+            <form id="form-login" class="space-y-4">
+                <div>
+                    <label class="lbl">Quiero ingresar como</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="rol-ADMINISTRADOR" class="rol-btn active">🛡️ Administrador</button>
+                        <button type="button" id="rol-ESTUDIANTE" class="rol-btn">🎓 Estudiante</button>
+                    </div>
+                </div>
+                <div><label class="lbl">Correo</label><input id="l_email" type="email" required autocomplete="username" class="inp" placeholder="tucorreo@escuela.mx"></div>
+                <div><label class="lbl">Contraseña</label><input id="l_pass" type="password" required autocomplete="current-password" class="inp" placeholder="••••••••"></div>
+                <button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">Entrar</button>
+            </form>
+            <p id="auth-error" class="hidden mt-4 text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2"></p>
+            <p class="mt-4 text-xs text-slate-400 text-center">Si eres estudiante y no tienes acceso, pídelo a control escolar.</p>
+        </div>
+    </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="app" class="hidden max-w-6xl mx-auto p-4 md:p-6">
+    <header class="card p-5 mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">🎓 Control de Estudiantes</h1>
+            <p class="text-sm text-slate-500" id="subtitulo"></p>
+        </div>
+        <div class="flex items-center gap-3">
+            <div class="text-right">
+                <p id="u-nombre" class="text-sm font-semibold text-slate-800"></p>
+                <span id="u-rol" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <button id="btn-salir" class="text-sm px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-medium">Salir</button>
+        </div>
+    </header>
+
+    <!-- ============ VISTA ESTUDIANTE ============ -->
+    <div id="vista-estudiante" class="hidden">
+        <div id="mi-boleta"></div>
+        <div class="card p-6 mt-6 max-w-md">
+            <h2 class="text-base font-semibold mb-3">🔑 Cambiar mi contraseña</h2>
+            <form id="form-pass" class="space-y-3">
+                <div><label class="lbl">Contraseña actual</label><input id="p_actual" type="password" required autocomplete="current-password" class="inp"></div>
+                <div><label class="lbl">Nueva contraseña (mín. 6)</label><input id="p_nueva" type="password" required minlength="6" maxlength="72" autocomplete="new-password" class="inp"></div>
+                <button class="btn-ok">Actualizar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============ VISTA ADMINISTRADOR ============ -->
+    <div id="vista-admin" class="hidden">
+        <nav class="flex flex-wrap gap-2 mb-6 card p-2">
+            <button class="tab-btn active" data-tab="resumen">📊 Resumen</button>
+            <button class="tab-btn" data-tab="estudiantes">🧑‍🎓 Estudiantes</button>
+            <button class="tab-btn" data-tab="cursos">📚 Cursos</button>
+            <button class="tab-btn" data-tab="inscripciones">📝 Inscripciones</button>
+            <button class="tab-btn" data-tab="calificaciones">💯 Calificaciones</button>
+            <button class="tab-btn" data-tab="usuarios">👥 Usuarios</button>
+        </nav>
+
+        <!-- RESUMEN -->
+        <section id="tab-resumen">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3 md:gap-4 mb-6" id="stats"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="card p-6"><h2 class="text-base font-semibold mb-4">Promedio por estudiante</h2><div id="r-promedios" class="space-y-3"></div></div>
+                <div class="space-y-6">
+                    <div class="card p-6"><h2 class="text-base font-semibold mb-3">Cursos e inscritos</h2><div id="r-cursos" class="space-y-2 text-sm"></div></div>
+                    <div class="card p-6"><h2 class="text-base font-semibold mb-3">⚠️ Reprobados (promedio &lt; 6.0)</h2><div id="r-reprobados" class="space-y-2 text-sm"></div></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ESTUDIANTES -->
+        <section id="tab-estudiantes" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 h-fit">
+                <h2 id="est-titulo" class="text-base font-semibold mb-3">➕ Nuevo estudiante</h2>
+                <form id="form-est" class="space-y-3">
+                    <input type="hidden" id="est_id">
+                    <div><label class="lbl">Nombre</label><input id="est_nombre" required minlength="2" maxlength="120" class="inp"></div>
+                    <div><label class="lbl">Correo</label><input id="est_email" type="email" required class="inp"></div>
+                    <div><label class="lbl">Fecha de nacimiento</label><input id="est_fecha" type="date" class="inp"></div>
+                    <div id="est_pass_wrap">
+                        <label class="lbl">Contraseña de acceso (opcional)</label>
+                        <input id="est_pass" type="password" minlength="6" maxlength="72" autocomplete="new-password" class="inp" placeholder="Déjala vacía para no crear acceso">
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="btn-ok flex-1">Guardar</button>
+                        <button type="button" id="est-cancel" class="hidden btn-gris">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+            <div class="lg:col-span-2 card p-6">
+                <h2 class="text-lg font-semibold mb-4">Estudiantes</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                            <th class="pb-3">Estudiante</th><th class="pb-3">Prom.</th><th class="pb-3">Acceso</th><th class="pb-3 text-right">Acciones</th>
+                        </tr></thead>
+                        <tbody id="tabla-est" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- CURSOS -->
+        <section id="tab-cursos" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 h-fit">
+                <h2 id="cur-titulo" class="text-base font-semibold mb-3">➕ Nuevo curso</h2>
+                <form id="form-cur" class="space-y-3">
+                    <input type="hidden" id="cur_id">
+                    <div><label class="lbl">Nombre</label><input id="cur_nombre" required minlength="2" maxlength="120" class="inp"></div>
+                    <div><label class="lbl">Créditos</label><input id="cur_creditos" type="number" min="1" max="30" value="3" required class="inp"></div>
+                    <div class="flex gap-2">
+                        <button class="btn-ok flex-1">Guardar</button>
+                        <button type="button" id="cur-cancel" class="hidden btn-gris">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+            <div class="lg:col-span-2 card p-6">
+                <h2 class="text-lg font-semibold mb-4">Cursos</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                            <th class="pb-3">Curso</th><th class="pb-3">Créditos</th><th class="pb-3">Inscritos</th><th class="pb-3 text-right">Acciones</th>
+                        </tr></thead>
+                        <tbody id="tabla-cur" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- INSCRIPCIONES -->
+        <section id="tab-inscripciones" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 h-fit">
+                <h2 class="text-base font-semibold mb-3">➕ Inscribir estudiante</h2>
+                <form id="form-ins" class="space-y-3">
+                    <div><label class="lbl">Estudiante</label><select id="ins_est" required class="inp"></select></div>
+                    <div><label class="lbl">Curso</label><select id="ins_cur" required class="inp"></select></div>
+                    <button class="btn-ok w-full">Inscribir</button>
+                </form>
+            </div>
+            <div class="lg:col-span-2 card p-6">
+                <h2 class="text-lg font-semibold mb-4">Inscripciones</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                            <th class="pb-3">Estudiante</th><th class="pb-3">Curso</th><th class="pb-3">Fecha</th><th class="pb-3 text-right">Acciones</th>
+                        </tr></thead>
+                        <tbody id="tabla-ins" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- CALIFICACIONES -->
+        <section id="tab-calificaciones" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 h-fit">
+                <h2 id="cal-titulo" class="text-base font-semibold mb-3">➕ Registrar calificación</h2>
+                <form id="form-cal" class="space-y-3">
+                    <input type="hidden" id="cal_id">
+                    <div><label class="lbl">Inscripción</label><select id="cal_ins" required class="inp"></select></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="lbl">Parcial</label><input id="cal_parcial" type="number" min="1" max="10" value="1" required class="inp"></div>
+                        <div><label class="lbl">Calificación (0-10)</label><input id="cal_nota" type="number" min="0" max="10" step="0.01" required class="inp"></div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="btn-ok flex-1">Guardar</button>
+                        <button type="button" id="cal-cancel" class="hidden btn-gris">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+            <div class="lg:col-span-2 card p-6">
+                <h2 class="text-lg font-semibold mb-4">Calificaciones</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                            <th class="pb-3">Estudiante / Curso</th><th class="pb-3">Parcial</th><th class="pb-3">Nota</th><th class="pb-3 text-right">Acciones</th>
+                        </tr></thead>
+                        <tbody id="tabla-cal" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- USUARIOS -->
+        <section id="tab-usuarios" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6 h-fit">
+                <h2 class="text-base font-semibold mb-3">➕ Nuevo administrador</h2>
+                <form id="form-usr" class="space-y-3">
+                    <div><label class="lbl">Correo</label><input id="usr_email" type="email" required class="inp"></div>
+                    <div><label class="lbl">Contraseña (mín. 6)</label><input id="usr_pass" type="password" required minlength="6" maxlength="72" autocomplete="new-password" class="inp"></div>
+                    <button class="btn-ok w-full">Crear administrador</button>
+                </form>
+                <p class="mt-3 text-[11px] text-slate-400">El acceso de los estudiantes se crea desde la pestaña Estudiantes.</p>
+            </div>
+            <div class="lg:col-span-2 card p-6">
+                <h2 class="text-lg font-semibold mb-4">Cuentas del sistema</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead><tr class="border-b border-slate-100 text-xs text-slate-400 uppercase">
+                            <th class="pb-3">Usuario</th><th class="pb-3">Rol</th><th class="pb-3">Estado</th><th class="pb-3 text-right">Acciones</th>
+                        </tr></thead>
+                        <tbody id="tabla-usr" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<!-- MODAL genérico (boleta / contraseña) -->
+<div id="modal" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto fade">
+        <div class="flex justify-between items-center mb-4">
+            <h2 id="modal-titulo" class="text-lg font-semibold"></h2>
+            <button id="modal-x" class="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
+        </div>
+        <div id="modal-cuerpo"></div>
+    </div>
+</div>
+
+<div id="toasts" class="fixed bottom-4 right-4 space-y-2 z-50"></div>
+
+<script>
+const API = '/api';
+const TOKEN_KEY = 'est_token';
+const TABS = ['resumen', 'estudiantes', 'cursos', 'inscripciones', 'calificaciones', 'usuarios'];
+const state = { user: null, estudiantes: [], cursos: [], inscripciones: [], calificaciones: [], usuarios: [] };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esAdmin = () => state.user && state.user.rol === 'ADMINISTRADOR';
+const fmt = n => n === null || n === undefined ? '—' : Number(n).toFixed(2);
+
+// ---------- API ----------
+async function api(path, method = 'GET', body, auth = true) {
+    const headers = {};
+    if (body) headers['Content-Type'] = 'application/json';
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (auth && token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 204) return null;
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+        if (res.status === 401 && auth) { cerrarSesion('Tu sesión expiró. Inicia sesión de nuevo.'); throw new Error('Sesión expirada'); }
+        throw new Error((data && data.detail) || `Error ${res.status}`);
+    }
+    return data;
+}
+function toast(msg, ok = true) {
+    const el = document.createElement('div');
+    el.className = `px-4 py-2 rounded-xl text-sm font-medium shadow-lg text-white fade ${ok ? 'bg-emerald-600' : 'bg-red-600'}`;
+    el.textContent = msg; $('toasts').appendChild(el); setTimeout(() => el.remove(), 3500);
+}
+async function accion(fn, okMsg) {
+    try { await fn(); if (okMsg) toast(okMsg); }
+    catch (e) { if (e.message !== 'Sesión expirada') toast(e.message, false); }
+}
+
+// ---------- Modal ----------
+function abrirModal(titulo, html) { $('modal-titulo').textContent = titulo; $('modal-cuerpo').innerHTML = html; $('modal').classList.remove('hidden'); }
+const cerrarModal = () => $('modal').classList.add('hidden');
+$('modal-x').onclick = cerrarModal;
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) cerrarModal(); });
+
+// ---------- Sesión ----------
+function mostrarAuth(msg) {
+    $('app').classList.add('hidden'); $('auth').classList.remove('hidden');
+    const err = $('auth-error');
+    if (msg) { err.textContent = msg; err.classList.remove('hidden'); } else err.classList.add('hidden');
+}
+function cerrarSesion(msg) { localStorage.removeItem(TOKEN_KEY); state.user = null; cerrarModal(); mostrarAuth(msg); }
+$('btn-salir').onclick = () => cerrarSesion();
+let rolLogin = 'ADMINISTRADOR';
+function elegirRol(r) {
+    rolLogin = r;
+    $('rol-ADMINISTRADOR').classList.toggle('active', r === 'ADMINISTRADOR');
+    $('rol-ESTUDIANTE').classList.toggle('active', r === 'ESTUDIANTE');
+    $('l_email').placeholder = r === 'ADMINISTRADOR' ? 'admin@escuela.mx' : 'ana@escuela.mx';
+}
+$('rol-ADMINISTRADOR').onclick = () => elegirRol('ADMINISTRADOR');
+$('rol-ESTUDIANTE').onclick = () => elegirRol('ESTUDIANTE');
+elegirRol('ADMINISTRADOR');
+$('form-login').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+        const data = await api('/auth/login', 'POST', { email: $('l_email').value, password: $('l_pass').value, rol: rolLogin }, false);
+        localStorage.setItem(TOKEN_KEY, data.access_token);
+        $('l_pass').value = '';
+        iniciarApp(data.usuario);
+    } catch (err) { mostrarAuth(err.message); }
+});
+
+function iniciarApp(user) {
+    state.user = user;
+    $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+    $('u-nombre').textContent = user.nombre;
+    const r = $('u-rol');
+    r.textContent = esAdmin() ? 'ADMINISTRADOR' : 'ESTUDIANTE';
+    r.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full ' + (esAdmin() ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-cyan-100 text-cyan-700');
+    $('subtitulo').textContent = esAdmin() ? 'Panel de control escolar' : 'Tu boleta de calificaciones';
+    $('vista-admin').classList.toggle('hidden', !esAdmin());
+    $('vista-estudiante').classList.toggle('hidden', esAdmin());
+    if (esAdmin()) { cambiarTab('resumen'); cargarCatalogos(); }
+    else cargarMiBoleta();
+}
+
+// ---------- Boleta (la usan el estudiante y el administrador) ----------
+function chipNota(n) {
+    const bajo = n < 6;
+    return `<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold ${bajo ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}">P${'%PAR%'} ${fmt(n)}</span>`;
+}
+function badgeEstado(e) {
+    const cls = e === 'APROBADO' ? 'bg-emerald-100 text-emerald-700' : e === 'REPROBADO' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-500';
+    return `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${cls}">${e}</span>`;
+}
+function htmlBoleta(b) {
+    const cursos = b.cursos.length ? b.cursos.map(c => `
+        <div class="card p-4">
+            <div class="flex justify-between items-start gap-2">
+                <div><p class="font-semibold text-slate-900">${esc(c.curso)}</p><p class="text-xs text-slate-400">${c.creditos} créditos</p></div>
+                ${badgeEstado(c.estado)}
+            </div>
+            <div class="flex flex-wrap gap-2 mt-3">
+                ${c.parciales.length ? c.parciales.map(p => chipNota(p.calificacion).replace('%PAR%', p.parcial)).join('') : '<span class="text-xs text-slate-400">Sin calificaciones aún</span>'}
+            </div>
+            <p class="mt-3 text-sm text-slate-500">Promedio del curso: <b class="text-slate-800">${fmt(c.promedio)}</b></p>
+        </div>`).join('') : '<p class="text-slate-400 text-sm">Aún no estás inscrito en ningún curso.</p>';
+    return `
+        <div class="card p-6 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-indigo-50 to-cyan-50">
+            <div><p class="text-lg font-bold text-slate-900">${esc(b.estudiante.nombre)}</p><p class="text-sm text-slate-500">${esc(b.estudiante.email)}</p></div>
+            <div class="text-right"><p class="text-xs text-slate-400 uppercase font-semibold">Promedio general</p>
+                <p class="text-4xl font-bold ${b.promedioGeneral !== null && b.promedioGeneral < 6 ? 'text-red-600' : 'text-indigo-600'}">${fmt(b.promedioGeneral)}</p>${badgeEstado(b.estado)}</div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">${cursos}</div>`;
+}
+async function cargarMiBoleta() {
+    try { $('mi-boleta').innerHTML = htmlBoleta(await api('/mi/boleta')); }
+    catch (e) { if (e.message !== 'Sesión expirada') $('mi-boleta').innerHTML = `<div class="card p-6 text-red-600">${esc(e.message)}</div>`; }
+}
+$('form-pass').addEventListener('submit', e => {
+    e.preventDefault();
+    accion(async () => {
+        await api('/auth/password', 'POST', { actual: $('p_actual').value, nueva: $('p_nueva').value });
+        $('form-pass').reset();
+    }, 'Contraseña actualizada');
+});
+
+// ---------- Pestañas admin ----------
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => cambiarTab(b.dataset.tab)));
+function cambiarTab(t) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    TABS.forEach(x => $('tab-' + x).classList.toggle('hidden', x !== t));
+    if (t === 'resumen') cargarResumen();
+}
+
+async function cargarCatalogos() {
+    try {
+        const [est, cur, ins, cal, usr] = await Promise.all([
+            api('/estudiantes'), api('/cursos'), api('/inscripciones'), api('/calificaciones'), api('/usuarios')]);
+        Object.assign(state, { estudiantes: est, cursos: cur, inscripciones: ins, calificaciones: cal, usuarios: usr });
+        renderEstudiantes(); renderCursos(); renderInscripciones(); renderCalificaciones(); renderUsuarios(); renderSelects();
+        cargarResumen();
+    } catch (e) { if (e.message !== 'Sesión expirada') toast('No se pudo cargar: ' + e.message, false); }
+}
+
+// ---------- Resumen ----------
+async function cargarResumen() {
+    try {
+        const r = await api('/reportes');
+        const t = r.totales;
+        const card = (l, v, c) => `<div class="card p-4"><p class="text-xs text-slate-400 uppercase font-semibold">${l}</p><p class="text-2xl font-bold ${c}">${v}</p></div>`;
+        $('stats').innerHTML = card('Estudiantes', t.estudiantes, 'text-slate-900') + card('Cursos', t.cursos, 'text-indigo-600') +
+            card('Inscripciones', t.inscripciones, 'text-cyan-600') + card('Promedio general', fmt(t.promedioGeneral), 'text-emerald-600') +
+            card('Reprobados', t.reprobados, 'text-red-600');
+        $('r-promedios').innerHTML = r.promedios.length ? r.promedios.map(p => `
+            <div><div class="flex justify-between text-sm mb-1"><span class="font-medium">${esc(p.estudiante)}</span><span class="${p.promedio < 6 ? 'text-red-600' : 'text-slate-600'} font-semibold">${fmt(p.promedio)}</span></div>
+            <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full ${p.promedio < 6 ? 'bg-red-500' : 'bg-indigo-500'}" style="width:${Math.min(100, p.promedio * 10)}%"></div></div></div>`).join('')
+            : '<p class="text-sm text-slate-400">Aún no hay calificaciones.</p>';
+        $('r-cursos').innerHTML = r.cursos.length ? r.cursos.map(c => `<div class="flex justify-between"><span>${esc(c.curso)} <span class="text-xs text-slate-400">· ${c.creditos} cr.</span></span><b>${c.inscritos}</b></div>`).join('')
+            : '<p class="text-slate-400">Sin cursos.</p>';
+        $('r-reprobados').innerHTML = r.reprobados.length ? r.reprobados.map(x => `<div class="flex justify-between"><span>${esc(x.estudiante)} <span class="text-xs text-slate-400">· ${esc(x.curso)}</span></span><b class="text-red-600">${fmt(x.promedio)}</b></div>`).join('')
+            : '<p class="text-slate-400">Nadie reprobado 🎉</p>';
+    } catch (e) { if (e.message !== 'Sesión expirada') toast(e.message, false); }
+}
+
+// ---------- Estudiantes ----------
+function renderEstudiantes() {
+    $('tabla-est').innerHTML = state.estudiantes.length ? state.estudiantes.map(e => `
+        <tr class="hover:bg-slate-50/60">
+            <td class="py-3"><span class="font-medium">${esc(e.nombre)}</span><br><span class="text-xs text-slate-400">${esc(e.email)} · ${e.inscripciones} curso(s)</span></td>
+            <td class="py-3 font-semibold ${e.promedio !== null && e.promedio < 6 ? 'text-red-600' : 'text-slate-700'}">${fmt(e.promedio)}</td>
+            <td class="py-3 text-xs">${e.tieneCuenta ? (e.cuentaActiva ? '<span class="text-emerald-600">● Con acceso</span>' : '<span class="text-amber-600">○ Desactivado</span>') : '<span class="text-slate-400">Sin acceso</span>'}</td>
+            <td class="py-3 text-right whitespace-nowrap">
+                <button class="btn-ico bg-cyan-50 text-cyan-700 hover:bg-cyan-100" onclick="verBoleta(${e.id})">Boleta</button>
+                <button class="btn-ico bg-amber-50 text-amber-700 hover:bg-amber-100" onclick="dialogoAcceso(${e.id})">${e.tieneCuenta ? 'Clave' : 'Dar acceso'}</button>
+                <button class="btn-ico bg-indigo-50 text-indigo-700 hover:bg-indigo-100" onclick="editarEst(${e.id})">Editar</button>
+                <button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarEst(${e.id})">Eliminar</button>
+            </td></tr>`).join('') : '<tr><td colspan="4" class="py-8 text-center text-slate-400">Sin estudiantes</td></tr>';
+}
+function resetEst() {
+    $('form-est').reset(); $('est_id').value = ''; $('est_pass_wrap').classList.remove('hidden');
+    $('est-titulo').textContent = '➕ Nuevo estudiante'; $('est-cancel').classList.add('hidden');
+}
+window.editarEst = id => {
+    const e = state.estudiantes.find(x => x.id === id);
+    $('est_id').value = id; $('est_nombre').value = e.nombre; $('est_email').value = e.email; $('est_fecha').value = e.fechaNac || '';
+    $('est_pass_wrap').classList.add('hidden');
+    $('est-titulo').textContent = `✏️ Editar estudiante #${id}`; $('est-cancel').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+window.eliminarEst = id => {
+    const e = state.estudiantes.find(x => x.id === id);
+    if (!confirm(`¿Eliminar a "${e.nombre}"? Se borrarán también sus inscripciones, calificaciones y acceso.`)) return;
+    accion(async () => { await api(`/estudiantes/${id}`, 'DELETE'); resetEst(); await cargarCatalogos(); }, 'Estudiante eliminado');
+};
+window.verBoleta = id => accion(async () => {
+    const b = await api(`/estudiantes/${id}/boleta`);
+    abrirModal('Boleta de calificaciones', htmlBoleta(b));
+});
+window.dialogoAcceso = id => {
+    const e = state.estudiantes.find(x => x.id === id);
+    abrirModal(e.tieneCuenta ? 'Restablecer contraseña' : 'Dar acceso al estudiante', `
+        <p class="text-sm text-slate-500 mb-3">${esc(e.nombre)} entrará con el correo <b>${esc(e.email)}</b>.</p>
+        <form id="form-acceso" class="space-y-3">
+            <div><label class="lbl">Contraseña (mín. 6)</label><input id="acc_pass" type="password" required minlength="6" maxlength="72" autocomplete="new-password" class="inp"></div>
+            <div class="flex gap-2">
+                <button class="btn-ok">Guardar acceso</button>
+                ${e.tieneCuenta ? '<button type="button" id="acc-quitar" class="btn-ico bg-red-50 text-red-700 hover:bg-red-100 px-4">Quitar acceso</button>' : ''}
+            </div>
+        </form>`);
+    $('form-acceso').addEventListener('submit', ev => {
+        ev.preventDefault();
+        accion(async () => { await api(`/estudiantes/${id}/cuenta`, 'POST', { password: $('acc_pass').value }); cerrarModal(); await cargarCatalogos(); }, 'Acceso guardado');
+    });
+    if (e.tieneCuenta) $('acc-quitar').onclick = () => {
+        if (!confirm('¿Quitar el acceso de este estudiante?')) return;
+        accion(async () => { await api(`/estudiantes/${id}/cuenta`, 'DELETE'); cerrarModal(); await cargarCatalogos(); }, 'Acceso eliminado');
+    };
+};
+$('est-cancel').onclick = resetEst;
+$('form-est').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const id = $('est_id').value;
+    const payload = { nombre: $('est_nombre').value, email: $('est_email').value, fechaNac: $('est_fecha').value || null };
+    if (!id && $('est_pass').value) payload.password = $('est_pass').value;
+    accion(async () => {
+        await api(id ? `/estudiantes/${id}` : '/estudiantes', id ? 'PUT' : 'POST', payload);
+        resetEst(); await cargarCatalogos();
+    }, id ? 'Estudiante actualizado' : 'Estudiante registrado');
+});
+
+// ---------- Cursos ----------
+function renderCursos() {
+    $('tabla-cur').innerHTML = state.cursos.length ? state.cursos.map(c => `
+        <tr class="hover:bg-slate-50/60">
+            <td class="py-3 font-medium">${esc(c.nombre)}</td><td class="py-3 text-slate-600">${c.creditos}</td><td class="py-3 text-slate-600">${c.inscritos}</td>
+            <td class="py-3 text-right whitespace-nowrap">
+                <button class="btn-ico bg-indigo-50 text-indigo-700 hover:bg-indigo-100" onclick="editarCur(${c.id})">Editar</button>
+                <button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarCur(${c.id})">Eliminar</button>
+            </td></tr>`).join('') : '<tr><td colspan="4" class="py-8 text-center text-slate-400">Sin cursos</td></tr>';
+}
+function resetCur() { $('form-cur').reset(); $('cur_id').value = ''; $('cur_creditos').value = 3; $('cur-titulo').textContent = '➕ Nuevo curso'; $('cur-cancel').classList.add('hidden'); }
+window.editarCur = id => {
+    const c = state.cursos.find(x => x.id === id);
+    $('cur_id').value = id; $('cur_nombre').value = c.nombre; $('cur_creditos').value = c.creditos;
+    $('cur-titulo').textContent = `✏️ Editar curso #${id}`; $('cur-cancel').classList.remove('hidden');
+};
+window.eliminarCur = id => {
+    const c = state.cursos.find(x => x.id === id);
+    if (!confirm(`¿Eliminar el curso "${c.nombre}"? Se borrarán sus inscripciones y calificaciones.`)) return;
+    accion(async () => { await api(`/cursos/${id}`, 'DELETE'); resetCur(); await cargarCatalogos(); }, 'Curso eliminado');
+};
+$('cur-cancel').onclick = resetCur;
+$('form-cur').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const id = $('cur_id').value;
+    const payload = { nombre: $('cur_nombre').value, creditos: Number($('cur_creditos').value) };
+    accion(async () => { await api(id ? `/cursos/${id}` : '/cursos', id ? 'PUT' : 'POST', payload); resetCur(); await cargarCatalogos(); }, id ? 'Curso actualizado' : 'Curso creado');
+});
+
+// ---------- Inscripciones ----------
+function renderInscripciones() {
+    $('tabla-ins').innerHTML = state.inscripciones.length ? state.inscripciones.map(i => `
+        <tr class="hover:bg-slate-50/60">
+            <td class="py-3 font-medium">${esc(i.estudiante)}</td><td class="py-3 text-slate-600">${esc(i.curso)}</td>
+            <td class="py-3 text-xs text-slate-400">${esc(i.fecha)}</td>
+            <td class="py-3 text-right"><button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarIns(${i.id})">Quitar</button></td></tr>`).join('')
+        : '<tr><td colspan="4" class="py-8 text-center text-slate-400">Sin inscripciones</td></tr>';
+}
+window.eliminarIns = id => {
+    const i = state.inscripciones.find(x => x.id === id);
+    if (!confirm(`¿Quitar a ${i.estudiante} del curso ${i.curso}? Se borrarán sus calificaciones de ese curso.`)) return;
+    accion(async () => { await api(`/inscripciones/${id}`, 'DELETE'); await cargarCatalogos(); }, 'Inscripción eliminada');
+};
+$('form-ins').addEventListener('submit', ev => {
+    ev.preventDefault();
+    accion(async () => {
+        await api('/inscripciones', 'POST', { estudianteId: Number($('ins_est').value), cursoId: Number($('ins_cur').value) });
+        await cargarCatalogos();
+    }, 'Estudiante inscrito');
+});
+
+// ---------- Calificaciones ----------
+function renderCalificaciones() {
+    $('tabla-cal').innerHTML = state.calificaciones.length ? state.calificaciones.map(c => `
+        <tr class="hover:bg-slate-50/60">
+            <td class="py-3"><span class="font-medium">${esc(c.estudiante)}</span><br><span class="text-xs text-slate-400">${esc(c.curso)}</span></td>
+            <td class="py-3 text-slate-600">P${c.parcial}</td>
+            <td class="py-3"><span class="px-2 py-0.5 rounded-md text-xs font-semibold ${c.calificacion < 6 ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}">${fmt(c.calificacion)}</span></td>
+            <td class="py-3 text-right whitespace-nowrap">
+                <button class="btn-ico bg-indigo-50 text-indigo-700 hover:bg-indigo-100" onclick="editarCal(${c.id})">Editar</button>
+                <button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarCal(${c.id})">Eliminar</button>
+            </td></tr>`).join('') : '<tr><td colspan="4" class="py-8 text-center text-slate-400">Sin calificaciones</td></tr>';
+}
+function resetCal() { $('form-cal').reset(); $('cal_id').value = ''; $('cal_ins').disabled = false; $('cal_parcial').value = 1; $('cal-titulo').textContent = '➕ Registrar calificación'; $('cal-cancel').classList.add('hidden'); }
+window.editarCal = id => {
+    const c = state.calificaciones.find(x => x.id === id);
+    $('cal_id').value = id; $('cal_ins').value = c.inscripcionId; $('cal_ins').disabled = true;
+    $('cal_parcial').value = c.parcial; $('cal_nota').value = c.calificacion;
+    $('cal-titulo').textContent = `✏️ Editar calificación #${id}`; $('cal-cancel').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+window.eliminarCal = id => {
+    if (!confirm('¿Eliminar esta calificación?')) return;
+    accion(async () => { await api(`/calificaciones/${id}`, 'DELETE'); resetCal(); await cargarCatalogos(); }, 'Calificación eliminada');
+};
+$('cal-cancel').onclick = resetCal;
+$('form-cal').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const id = $('cal_id').value;
+    const base = { parcial: Number($('cal_parcial').value), calificacion: $('cal_nota').value };
+    accion(async () => {
+        if (id) await api(`/calificaciones/${id}`, 'PUT', base);
+        else await api('/calificaciones', 'POST', { ...base, inscripcionId: Number($('cal_ins').value) });
+        resetCal(); await cargarCatalogos();
+    }, id ? 'Calificación actualizada' : 'Calificación registrada');
+});
+
+// ---------- Selects ----------
+function renderSelects() {
+    const keep = id => $(id).value;
+    const e = keep('ins_est'), c = keep('ins_cur'), i = keep('cal_ins');
+    $('ins_est').innerHTML = state.estudiantes.map(x => `<option value="${x.id}">${esc(x.nombre)}</option>`).join('');
+    $('ins_cur').innerHTML = state.cursos.map(x => `<option value="${x.id}">${esc(x.nombre)}</option>`).join('');
+    $('cal_ins').innerHTML = state.inscripciones.map(x => `<option value="${x.id}">${esc(x.estudiante)} — ${esc(x.curso)}</option>`).join('');
+    if (e) $('ins_est').value = e; if (c) $('ins_cur').value = c; if (i) $('cal_ins').value = i;
+}
+
+// ---------- Usuarios ----------
+function renderUsuarios() {
+    $('tabla-usr').innerHTML = state.usuarios.map(u => {
+        const yo = u.id === state.user.id;
+        return `<tr class="hover:bg-slate-50/60">
+            <td class="py-3"><span class="font-medium">${esc(u.nombre)}</span>${yo ? ' <span class="text-[11px] text-slate-400">(tú)</span>' : ''}<br><span class="text-xs text-slate-400">${esc(u.email)}</span></td>
+            <td class="py-3"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${u.rol === 'ADMINISTRADOR' ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-cyan-100 text-cyan-700'}">${u.rol}</span></td>
+            <td class="py-3 text-xs ${u.activo ? 'text-emerald-600' : 'text-slate-400'}">${u.activo ? '● Activo' : '○ Desactivado'}</td>
+            <td class="py-3 text-right whitespace-nowrap">${yo ? '<span class="text-xs text-slate-300">—</span>' : `
+                <button class="btn-ico bg-amber-50 text-amber-700 hover:bg-amber-100" onclick="alternarUsr(${u.id}, ${!u.activo})">${u.activo ? 'Desactivar' : 'Activar'}</button>
+                <button class="btn-ico bg-red-50 text-red-700 hover:bg-red-100" onclick="eliminarUsr(${u.id})">Eliminar</button>`}</td></tr>`;
+    }).join('');
+}
+window.alternarUsr = (id, activo) => accion(async () => { await api(`/usuarios/${id}`, 'PATCH', { activo }); await cargarCatalogos(); }, activo ? 'Cuenta activada' : 'Cuenta desactivada');
+window.eliminarUsr = id => {
+    const u = state.usuarios.find(x => x.id === id);
+    if (!confirm(`¿Eliminar la cuenta ${u.email}?`)) return;
+    accion(async () => { await api(`/usuarios/${id}`, 'DELETE'); await cargarCatalogos(); }, 'Cuenta eliminada');
+};
+$('form-usr').addEventListener('submit', ev => {
+    ev.preventDefault();
+    accion(async () => {
+        await api('/usuarios', 'POST', { email: $('usr_email').value, password: $('usr_pass').value });
+        $('form-usr').reset(); await cargarCatalogos();
+    }, 'Administrador creado');
+});
+
+// ---------- Arranque ----------
+(async function () {
+    if (!localStorage.getItem(TOKEN_KEY)) return mostrarAuth();
+    try { iniciarApp(await api('/auth/me')); }   // valida el token con el servidor
+    catch (_) { mostrarAuth(); }
+})();
+</script>
+</body>
+</html>
